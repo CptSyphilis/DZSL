@@ -9,6 +9,7 @@ from dzsl.services.listings import LISTINGS_HEADERS, _base_url
 CACHE_TTL = 180
 MAX_KEYS = 100
 SOON_SECONDS = 15 * 60
+DUE_WINDOW = 10 * 60
 
 _lock = threading.Lock()
 _cache = {}
@@ -65,3 +66,12 @@ def describe(info, now=None):
                "Mod updates usually land on restart, so you may need to rejoin through DZSL.")
         return f"{text} · next {_span(left)}", tip, left <= SOON_SECONDS
     return text, "Not enough restarts seen yet to predict the next one.", False
+
+
+def restart_due(info, now=None):
+    if not info:
+        return False
+    now = now or time.time()
+    if info.get("lastRestart") and now - info["lastRestart"] / 1000 < DUE_WINDOW:
+        return True
+    return bool(info.get("next")) and abs(info["next"] / 1000 - now) < DUE_WINDOW

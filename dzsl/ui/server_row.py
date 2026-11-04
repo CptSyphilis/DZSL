@@ -6,7 +6,7 @@ import threading
 
 from dzsl.runtime import open_external_uri
 from dzsl.services.listings import fetch_banner, join_url
-from dzsl.services.restarts import describe, played_restarts
+from dzsl.services.restarts import describe, played_restarts, restart_due
 from dzsl.ui.helpers import (
     format_mod_count, format_played, format_server_time, normalize_map_name, server_key,
     format_server_subtitle, server_tags, server_version_mismatch,
@@ -119,8 +119,8 @@ class ServerRow(Gtk.Box):
         self.no_resp_tag = Gtk.Label(label="NO RESPONSE")
         self.no_resp_tag.add_css_class("tag")
         self.no_resp_tag.add_css_class("tag-pass")
-        self.no_resp_tag.set_tooltip_text("The server didn't answer. It may be offline or restarting.")
         top.append(self.no_resp_tag)
+        self._restart_info = None
         self.restart_tag = Gtk.Label()
         self.restart_tag.add_css_class("tag")
         self.restart_tag.add_css_class("tag-van")
@@ -419,6 +419,8 @@ class ServerRow(Gtk.Box):
         GLib.idle_add(self._show_restart, info)
 
     def _show_restart(self, info):
+        self._restart_info = info
+        self._update_response()
         shown = describe(info)
         if not shown:
             return False
@@ -450,6 +452,18 @@ class ServerRow(Gtk.Box):
     def _update_response(self):
         dead = bool(self.server.get("no_response"))
         self.no_resp_tag.set_visible(dead)
+        if restart_due(self._restart_info):
+            self.no_resp_tag.set_label("RESTARTING")
+            self.no_resp_tag.set_tooltip_text(
+                "The server didn't answer and is due for its usual restart. Try again in a few minutes.")
+        elif self.server.get("host_down"):
+            self.no_resp_tag.set_label("OFFLINE")
+            self.no_resp_tag.set_tooltip_text(
+                "The server isn't registered with Steam right now, so it's down.")
+        else:
+            self.no_resp_tag.set_label("NO RESPONSE")
+            self.no_resp_tag.set_tooltip_text(
+                "The server didn't answer and Steam couldn't be reached to check if it's up.")
         if dead:
             self.add_css_class("srv-no-response")
         else:
