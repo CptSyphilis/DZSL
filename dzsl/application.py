@@ -17,7 +17,7 @@ import threading, subprocess, time
 from dzsl.core.config import load_cfg, save_cfg, save_json, load_json, FAVS_FILE, RECENT_FILE, VERSION
 from dzsl.core.constants import APPLICATION_ID
 from dzsl.core.logging import setup_logging, get_logger
-from dzsl.core.uri import parse_connect_uri
+from dzsl.core.uri import parse_address, parse_connect_uri, validate_host_port
 from dzsl.lifecycle import cancel_active_downloads
 from dzsl.paths import ASSETS_DIR
 from dzsl.services.connector import Connector
@@ -62,16 +62,27 @@ class DZSL(Adw.Application):
         self._steam_account = None
 
     def on_command_line(self, _app, command_line):
-        for raw_arg in command_line.get_arguments()[1:]:
-            arg = raw_arg.decode() if isinstance(raw_arg, bytes) else str(raw_arg)
-            if not arg.lower().startswith("dzsl:"):
-                continue
-            try:
-                self._pending_connect = parse_connect_uri(arg)
-            except ValueError as exc:
-                command_line.printerr(f"DZSL: {exc}\n")
-                return 2
-            break
+        args = [
+            a.decode() if isinstance(a, bytes) else str(a)
+            for a in command_line.get_arguments()[1:]
+        ]
+        try:
+            for i, arg in enumerate(args):
+                if arg.lower().startswith("dzsl:"):
+                    self._pending_connect = parse_connect_uri(arg)
+                    break
+                if arg.lower() in ("connect", "--connect", "-c"):
+                    rest = args[i + 1:i + 3]
+                    if not rest:
+                        raise ValueError("usage: dzsl connect <host>:<port>")
+                    if ":" in rest[0] or len(rest) < 2:
+                        self._pending_connect = parse_address(rest[0])
+                    else:
+                        self._pending_connect = validate_host_port(rest[0], rest[1])
+                    break
+        except ValueError as exc:
+            command_line.printerr(f"DZSL: {exc}\n")
+            return 2
 
         self.activate()
         return 0

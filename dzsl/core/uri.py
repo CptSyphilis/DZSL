@@ -62,3 +62,10 @@ def parse_connect_uri(value: str) -> tuple[str, int]:
         raise ValueError("connect link must contain a host and port")
 
     return validate_host_port(parts[0], parts[1])
+
+
+def parse_address(value: str) -> tuple[str, int]:
+    host, sep, port = str(value).strip().rpartition(":")
+    if not sep:
+        raise ValueError("server address must be host:port")
+    return validate_host_port(host, port)
