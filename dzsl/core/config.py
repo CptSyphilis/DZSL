@@ -11,6 +11,7 @@ from dzsl.steam.workshop import (
     item_download_progress,
     item_ready,
     item_record,
+    read_manifest,
     item_staging_signature,
     validate_mod_folder,
 )
@@ -378,9 +379,21 @@ def _mod_name_from_path(path, mid):
             pass
     return name
 
+def _installed_times(cfg):
+    times = {}
+    for path in workshop_acf_paths(cfg):
+        for mid, rec in (read_manifest(path).get("WorkshopItemsInstalled") or {}).items():
+            try:
+                times[str(mid)] = max(times.get(str(mid), 0), int(rec.get("timeupdated", 0) or 0))
+            except (AttributeError, ValueError):
+                continue
+    return times
+
+
 def get_installed_mods(cfg):
     mods = []
     seen = set()
+    times = _installed_times(cfg)
     for wd in workshop_dirs(cfg):
         if not os.path.isdir(wd):
             continue
@@ -389,5 +402,5 @@ def get_installed_mods(cfg):
             if not mid.isdigit() or not os.path.isdir(path) or mid in seen:
                 continue
             seen.add(mid)
-            mods.append({"id": mid, "name": _mod_name_from_path(path, mid), "path": path})
+            mods.append({"id": mid, "name": _mod_name_from_path(path, mid), "path": path, "updated": times.get(mid, 0)})
     return mods

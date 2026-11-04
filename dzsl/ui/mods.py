@@ -8,7 +8,7 @@ gi.require_version('Gdk', '4.0')
 gi.require_version('Graphene', '1.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, Graphene, Gtk, GLib
-from dzsl.core.config import get_installed_mods, is_steam_running, mod_subscribed, workshop_dirs
+from dzsl.core.config import get_installed_mods, is_steam_running, mod_subscribed
 from dzsl.core.environment import load_environment
 from dzsl.http import RequestError
 from dzsl.paths import ENV_FILE
@@ -94,6 +94,15 @@ def _format_timestamp(value):
         return datetime.datetime.fromtimestamp(int(value)).strftime("%Y-%m-%d %H:%M")
     except (OSError, TypeError, ValueError):
         return "Unknown"
+
+
+def _local_updated(mod):
+    if mod.get("updated"):
+        return int(mod["updated"])
+    try:
+        return int(os.path.getmtime(mod["path"]))
+    except OSError:
+        return 0
 
 
 class InstalledModRow(Gtk.Box):
@@ -318,10 +327,7 @@ class InstalledModRow(Gtk.Box):
         )
         subscribed = mod_subscribed(self.owner.cfg, self.mod["id"])
         remote_updated = int(detail.get("time_updated", 0) or 0)
-        try:
-            local_updated = int(os.path.getmtime(self.mod["path"]))
-        except OSError:
-            local_updated = 0
+        local_updated = _local_updated(self.mod)
         if valid and remote_updated > local_updated:
             state, text = "update", "Workshop update available"
         elif valid:
@@ -349,7 +355,7 @@ class InstalledModRow(Gtk.Box):
     def update(self):
         mid, name = self.mod["id"], self.mod["name"]
         self.owner.workshop.install_mods(
-            [mid], {mid: name}, label=f"Updating {name}", repair=True, redownload=True,
+            [mid], {mid: name}, label=f"Updating {name}", update=True,
         )
 
     def open_web_page(self):
@@ -706,17 +712,13 @@ class ModsView:
                 outdated = []
                 error = None
                 try:
-                    ids = [m["id"] for m in mods]
-                    details = published_file_details(ids, timeout=120)
+                    by_id = {m["id"]: m for m in mods}
+                    details = published_file_details(list(by_id), timeout=120)
                     for d in details:
                         mid = str(d.get("publishedfileid", ""))
-                        rt = d.get("time_updated", 0)
-                        path = next(
-                            (os.path.join(wd, mid) for wd in workshop_dirs(self.cfg) if os.path.isdir(os.path.join(wd, mid))),
-                            "",
-                        )
-                        lt = int(os.path.getmtime(path)) if path else 0
-                        if rt > lt:
+                        mod = by_id.get(mid)
+                        lt = _local_updated(mod) if mod else 0
+                        if lt and int(d.get("time_updated", 0) or 0) > lt:
                             outdated.append(mid)
                 except Exception as e:
                     error = str(e)
@@ -729,14 +731,9 @@ class ModsView:
                     GLib.idle_add(self.set_status, f"All {len(mods)} {scope} are up to date")
                 else:
                     names = {m["id"]: m["name"] for m in mods}
-                    GLib.idle_add(
-                        self.workshop.install_mods,
-                        outdated,
-                        names,
-                        f"Updating {len(outdated)} outdated mod(s)",
-                        True,
-                        True,
-                    )
+                    GLib.idle_add(lambda: self.workshop.install_mods(
+                        outdated, names, f"Updating {len(outdated)} outdated mod(s)", update=True,
+                    ))
             threading.Thread(target=_check, daemon=True).start()
 
         self._installed_rebuild = lambda: populate(se.get_text())
@@ -1016,11 +1013,8 @@ class ModsView:
         if not detail:
             return False
         remote_updated = int(detail.get("time_updated", 0) or 0)
-        try:
-            local_updated = int(os.path.getmtime(mod["path"]))
-        except OSError:
-            return False
-        return remote_updated > local_updated
+        local_updated = _local_updated(mod)
+        return bool(local_updated) and remote_updated > local_updated
 
     def _install_workshop_id(self, entry):
         mid = entry.get_text().strip()

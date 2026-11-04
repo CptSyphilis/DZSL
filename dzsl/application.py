@@ -390,8 +390,7 @@ class DZSL(Adw.Application):
                 [m["id"] for m in stale],
                 {m["id"]: m["name"] for m in stale},
                 f"Updating {len(stale)} outdated mod(s)",
-                True,
-                True,
+                update=True,
             )
 
     def _on_window_realize(self, win):

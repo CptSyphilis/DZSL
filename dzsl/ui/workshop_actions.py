@@ -15,6 +15,7 @@ from dzsl.core.config import (
     workshop_dirs,
 )
 from dzsl.core.logging import get_logger
+from dzsl.services.updates import outdated_mods
 from dzsl.steam import gate as workshop_gate
 from dzsl.ui.download import ModDownloadManager
 from dzsl.ui.progress import ModProgressDialog
@@ -87,6 +88,7 @@ class WorkshopActionRunner:
         label="Installing Workshop mods",
         repair=False,
         redownload=False,
+        update=False,
     ):
         ids = [str(mid).strip() for mid in mod_ids or [] if str(mid).strip().isdigit()]
         names = names or {mid: mid for mid in ids}
@@ -102,7 +104,7 @@ class WorkshopActionRunner:
         try:
             threading.Thread(
                 target=self._install_worker,
-                args=(ids, names, label, repair, redownload, progress),
+                args=(ids, names, label, repair, redownload, update, progress),
                 daemon=True,
             ).start()
         except Exception:
@@ -149,11 +151,25 @@ class WorkshopActionRunner:
                     removed += 1
         return removed
 
-    def _install_worker(self, ids, names, label, repair, redownload, progress):
+    def _newer_on_workshop(self, ids):
+        try:
+            return {m["id"]: m["time_updated"] for m in outdated_mods(self.cfg, timeout=10, mod_ids=ids)}
+        except Exception as exc:
+            log.warning("Workshop update check failed, falling back to redownload: %s", exc)
+            return None
+
+    def _install_worker(self, ids, names, label, repair, redownload, update, progress):
         try:
             self._refresh_cfg()
             if not self._ensure_steam():
                 return
+
+            if update:
+                newer = self._newer_on_workshop(ids)
+                if newer is None:
+                    redownload = True
+                else:
+                    self.subscriptions.min_updated = newer
 
             if repair:
                 removed = self._delete_corrupt_mods()
@@ -196,6 +212,7 @@ class WorkshopActionRunner:
             installed = sum(1 for mid in ids if mod_installed(self.cfg, mid))
             self.set_status(f"Workshop mods ready: {installed}/{len(ids)}")
         finally:
+            self.subscriptions.min_updated = {}
             workshop_gate.finish()
             self.set_downloading(False)
             GLib.idle_add(progress.close)
