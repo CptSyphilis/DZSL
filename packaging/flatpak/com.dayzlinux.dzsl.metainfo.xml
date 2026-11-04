@@ -18,7 +18,17 @@
       Steam and a Steam installation of DayZ are required. DZSL supports native
       and Flatpak Steam installations and Steam libraries on additional drives.
     </p>
+    <p>
+      DZSL is an independent project and is not affiliated with or endorsed by
+      Bohemia Interactive or Valve.
+    </p>
   </description>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/CptSyphilis/DZSL/main/packaging/flathub/screenshots/welcome.png</image>
+      <caption>Welcome screen with your last server and what's new</caption>
+    </screenshot>
+  </screenshots>
   <launchable type="desktop-id">com.dayzlinux.dzsl.desktop</launchable>
   <provides>
     <binary>dzsl</binary>
