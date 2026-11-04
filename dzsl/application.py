@@ -22,7 +22,7 @@ from dzsl.lifecycle import cancel_active_downloads
 from dzsl.paths import ASSETS_DIR
 from dzsl.services.connector import Connector
 from dzsl.services.dayz import dayz_running
-from dzsl.runtime import is_flatpak
+from dzsl.runtime import is_flathub, is_flatpak
 from dzsl.services.updates import app_update_available, download_app_update, install_app_update_and_restart, outdated_mods, update_failed
 from dzsl.steam.login import steam_login_account
 from dzsl.ui.add_server import AddServerView
@@ -213,12 +213,13 @@ class DZSL(Adw.Application):
 
     def _splash_checks(self):
         started = time.monotonic()
-        self.splash.set_step("Checking for DZSL updates…")
         update = None
-        try:
-            update = app_update_available()
-        except Exception as exc:
-            log.warning("DZSL update check failed: %s", exc)
+        if not is_flathub():
+            self.splash.set_step("Checking for DZSL updates…")
+            try:
+                update = app_update_available()
+            except Exception as exc:
+                log.warning("DZSL update check failed: %s", exc)
         failed = is_flatpak() and update_failed()
         if update and is_flatpak() and not failed:
             if update["force"]:
@@ -269,7 +270,8 @@ class DZSL(Adw.Application):
             self.set_status("DZSL update failed — download it from dayzlinux.com")
         elif update:
             self._offer_update(update)
-        GLib.timeout_add_seconds(UPDATE_CHECK_SECONDS, self._update_check_tick)
+        if not is_flathub():
+            GLib.timeout_add_seconds(UPDATE_CHECK_SECONDS, self._update_check_tick)
         GLib.timeout_add_seconds(GAME_CHECK_SECONDS, self._game_check_tick)
         if stale:
             self._show_mod_update_dialog(stale)
@@ -629,7 +631,7 @@ class DZSL(Adw.Application):
                 lambda: self.show_view("settings"),
                 self.set_downloading,
                 lambda: self.show_view("favorites"),
-                self._manual_update_check,
+                None if is_flathub() else self._manual_update_check,
             ).build()
 
     def _open_add_server_dialog(self):
