@@ -11,7 +11,7 @@ from dzsl.core.config import load_json, save_json, FILTERS_FILE, HIDDEN_FILE
 from dzsl.core.environment import load_environment
 from dzsl.core.logging import get_logger
 from dzsl.paths import CONFIG_DIR, ENV_FILE
-from dzsl.services.dayz import cached_installed_version, installed_version
+from dzsl.services.dayz import cached_installed_version, installed_version, same_major
 from dzsl.services.listings import attach_featured_listings, featured_listings, pin_featured_servers
 from dzsl.services.server_api import DEFAULT_LIST_URL, fetch_servers
 from dzsl.ui.server_row import copy_text, popup_at_cursor, dismiss_popover, ServerRow
@@ -707,7 +707,7 @@ class ServersView:
                 continue
             if self.chk["online"].get_active() and pl == 0:
                 continue
-            if same_version and s.get("version") != local_version:
+            if same_version and not same_major(s.get("version") or "", local_version):
                 continue
             if max_ping:
                 if not s.get("_pinged"):

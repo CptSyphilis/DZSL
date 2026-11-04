@@ -5,6 +5,7 @@ import threading
 import time
 from dzsl.core.config import load_json, load_cfg, mod_subscribed, is_steam_running, FAVS_FILE, RECENT_FILE
 from dzsl.runtime import is_flatpak, open_external_uri
+from dzsl.services.dayz import same_major
 
 def transient_window(widget):
     import gi
@@ -99,7 +100,7 @@ def format_mod_count(server):
 
 def server_version_mismatch(server, local_version):
     ver = server.get("version") or ""
-    return bool(local_version and ver and ver != local_version)
+    return bool(local_version and ver) and not same_major(ver, local_version)
 
 def format_server_subtitle(server):
     ip = server.get("ip") or server.get("endpoint", {}).get("ip", "?")

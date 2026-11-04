@@ -140,7 +140,7 @@ def check_server(cfg, ip, port, servers=None):
 
     version = s.get("version") or ""
     current = _common_version(servers)
-    if current and version and _ver(version) < _ver(current):
+    if current and version and not same_major(version, current) and _ver(version) < _ver(current):
         results.append(_result(
             "warn", "Older DayZ version than most servers",
             f"The server runs {version}, but most servers run {current}. Players on the current game join it through DayZ Experimental.",
