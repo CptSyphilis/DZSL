@@ -77,201 +77,122 @@ def half_width(y):
 
 def in_head(x, y):
     w = half_width(y)
-    if w <= 0:
-        return False
-    d = abs(x + 0.5 - CX)
-    if d > w - 1.5 and _hash(x, y, 77) > 0.72:
-        return False
-    if x > CX and 14 <= y <= 16 and d > w - 1.2:
-        return False
-    return d <= w
+    return w > 0 and abs(x + 0.5 - CX) <= w
+
+
+SKIN_P = (186, 178, 168)
+SKIN_S = (142, 134, 128)
+VEIN = (110, 96, 112)
+HAIR_D = (34, 28, 24)
+HAIR_L = (62, 52, 44)
+LIP = (110, 40, 40)
+STRIPES = [(156, 54, 46), (156, 54, 46), (200, 180, 146), (88, 74, 104), (200, 180, 146), (120, 44, 40)]
+
+
+def hairline(x):
+    d = abs(x + 0.5 - CX) / 13.0
+    return 8.5 + 0.6 * math.sin(x * 0.9) + (5.5 * d ** 3 if d < 0.85 else 2.0)
 
 
 def build_head(jaw=0, dead=0.0):
     px = {}
     for y in range(SH):
         for x in range(SW):
-            sy = y
-            if y >= 31:
-                sy = y - jaw
+            sy = y - jaw if y >= 31 else y
             inside = in_head(x, sy)
-            neck = 35 <= y <= 41 and abs(x + 0.5 - CX) <= 6 - (1 if y < 37 else 0)
-            if y >= 40:
-                if abs(x + 0.5 - CX) <= min(16.5, 9 + (y - 40) * 2.2):
-                    v = abs(x + 0.5 - CX) <= 2 + (44 - y) * 0.6 and y < 44
-                    if v:
-                        c = mul(SKIN_B, 0.55)
-                    else:
-                        n = fbm(x, y, 41)
-                        c = mix(CLOTH, CLOTH_D, n * 1.4 - 0.2)
-                        if _hash(x, y, 5) > 0.88:
-                            c = mul(c, 0.6)
-                    px[(x, y)] = c
-                    continue
+            neck = 34 <= y <= 41 and abs(x + 0.5 - CX) <= 6 - (1 if y < 37 else 0)
+            if y >= 40 and abs(x + 0.5 - CX) <= min(16.5, 9 + (y - 40) * 2.2):
+                vneck = abs(x + 0.5 - CX) <= 2.5 + (44 - y) * 0.7 and y < 45
+                if vneck:
+                    c = mul(SKIN_S, 0.6)
+                else:
+                    c = STRIPES[(x // 2) % len(STRIPES)]
+                    c = mix(c, (70, 62, 50), fbm(x, y, 41) * 0.7)
+                    if abs(abs(x + 0.5 - CX) - (3 + (44 - y) * 0.7)) < 1.2 and y < 45:
+                        c = mix(c, (230, 220, 200), 0.3)
+                    if _hash(x, y, 5) > 0.86:
+                        c = mix(c, BLOOD_D, 0.6)
+                px[(x, y)] = c
+                continue
             if not inside and not neck:
                 continue
             if neck and not inside:
-                n = fbm(x, y, 3)
-                c = mix(SKIN_B, ROT, n - 0.2)
-                if (x - CX) in (-3, 2) and y < 40:
-                    c = mul(c, 0.7)
-                px[(x, y)] = mul(c, 0.65)
+                c = mix(SKIN_S, (100, 92, 88), fbm(x, y, 3))
+                if (x - CX) in (-3, 2):
+                    c = mul(c, 0.8)
+                px[(x, y)] = mul(c, 0.7)
                 continue
 
             nx = (x + 0.5 - CX) / 13.0
             ny = (sy - 18) / 19.0
-            light = 0.78 - 0.32 * nx - 0.28 * ny
+            light = 0.86 - 0.3 * nx - 0.22 * ny
             w = half_width(sy)
             edge = w - abs(x + 0.5 - CX)
             if edge < 1.2:
-                light *= 0.62
+                light *= 0.66
             elif edge < 2.4:
-                light *= 0.82
-            n = fbm(x, sy, 1)
-            c = mix(SKIN_A, SKIN_B, n * 1.5 - 0.2)
-            c = mix(c, (118, 110, 70), max(0.0, fbm(x, sy, 31) - 0.5) * 2)
-            r = fbm(x + 40, sy, 2)
-            if r > 0.5:
-                c = mix(c, BRUISE, (r - 0.5) * 3.5)
-            if r > 0.62:
-                c = mix(c, ROT, (r - 0.62) * 5)
-            if r > 0.7 and 6 < sy < 34:
-                c = WOUND if _hash(x, sy, 3) > 0.4 else mul(WOUND, 0.55)
+                light *= 0.85
+            c = mix(SKIN_P, SKIN_S, fbm(x, sy, 1) * 1.4 - 0.2)
+            m = fbm(x + 40, sy, 2)
+            if m > 0.62:
+                c = mix(c, (150, 128, 120), (m - 0.62) * 3)
             v = noise(x * 1.0, sy * 3.0, 2.5, 55)
-            if abs(v - 0.5) < 0.035 and r > 0.4:
-                c = mul(BRUISE, 0.6)
-            if _hash(x, sy, 61) > 0.93:
-                c = mul(c, 0.7)
+            if abs(v - 0.5) < 0.03 and m > 0.45:
+                c = mix(c, VEIN, 0.6)
+            if 26 <= sy <= 33 and abs(x + 0.5 - CX) > 7:
+                c = mul(c, 0.86)
             c = mul(c, light)
 
-            dx, dy = x + 0.5 - 10.5, sy - 8.5
-            dd = dx * dx / 22 + dy * dy / 12
-            if dd < 1:
-                c = BONE if _hash(x, sy, 9) > 0.18 else BONE_D
-                c = mul(c, 0.85 + 0.25 * (-dx / 5))
-                if (x, sy) in ((9, 7), (10, 8), (11, 8), (12, 9), (10, 10)):
-                    c = mul(BONE_D, 0.55)
-            elif dd < 1.7:
-                c = WOUND if _hash(x, sy, 11) > 0.45 else ROT
-
-            for ex in (11.0, 23.0):
-                ddx, ddy = (x + 0.5 - ex) / 3.6, (sy - 19.5) / 2.4
-                d2 = ddx * ddx + ddy * ddy
-                if d2 < 1.0:
-                    c = SOCKET
-                    if d2 < 0.45:
-                        lid = 19.5 - 1.6 + dead * 1.4
-                        if sy + 0.5 >= lid:
-                            c = mix(EYE_W, (120, 120, 100), (x + 0.5 - ex + 1) / 3)
-                            if dead < 0.5 and abs(x + 0.5 - ex - 0.3) < 0.9 and sy == 20:
-                                c = EYE_P
-                elif d2 < 1.6:
-                    c = mix(c, SOCKET, 0.55)
-                if 16 <= sy <= 17 and abs(x + 0.5 - ex) < 4.2:
+            if sy < hairline(x):
+                c = HAIR_L if _hash(x, sy, 17) > 0.75 else HAIR_D
+                if edge < 1.2:
                     c = mul(c, 0.7)
 
-            if 24 <= sy <= 27:
-                hw = 0.5 + (27 - sy) * -0.3 + 1.6
-                if abs(x + 0.5 - CX) <= hw:
-                    c = MOUTH if sy > 24 else mul(c, 0.6)
-                    if sy >= 26 and x + 0.5 == CX:
-                        c = BONE_D
+            for ex in (11.0, 23.0):
+                ddx, ddy = (x + 0.5 - ex) / 3.8, (sy - 19.5) / 2.6
+                d2 = ddx * ddx + ddy * ddy
+                if d2 < 1.0:
+                    c = (52, 36, 38)
+                    if d2 < 0.42:
+                        lid = 19.5 - 1.2 + dead * 1.6
+                        if sy + 0.5 >= lid:
+                            c = mix((178, 150, 140), (150, 70, 66), abs(x + 0.5 - ex) / 2.5)
+                            if dead < 0.5 and abs(x + 0.5 - ex) < 0.9 and sy == 20:
+                                c = (36, 22, 22)
+                elif d2 < 1.9:
+                    c = mix(c, (70, 52, 56), 0.5)
+                if 16 <= sy <= 17 and abs(x + 0.5 - ex) < 4.0 and sy >= hairline(x):
+                    c = HAIR_D if sy == 16 else mul(c, 0.7)
 
-            mw = 6.5
-            if abs(x + 0.5 - CX) <= mw:
+            if 20 <= sy <= 26 and x == CX + 1:
+                c = mul(c, 0.78)
+            if sy == 26 and x in (CX - 2, CX + 2):
+                c = (60, 36, 34)
+            if sy == 25 and x in (CX - 1, CX):
+                c = mix(c, (220, 210, 200), 0.3)
+
+            mw = 4.5
+            if abs(x + 0.5 - CX) <= mw + 1:
                 if y == 29:
-                    c = mul(c, 0.55)
-                elif y == 30:
-                    c = (TOOTH if (x % 2 == 0) else TOOTH_D) if _hash(x, 1, 4) > 0.25 else MOUTH
-                elif 31 <= y < 31 + jaw + 1:
-                    c = MOUTH
-                elif y == 31 + jaw + 1 and abs(x + 0.5 - CX) <= mw - 1:
-                    c = (TOOTH_D if (x % 2) else TOOTH) if _hash(x, 2, 4) > 0.3 else MOUTH
-            hx, hy = (x + 0.5 - 25.0) / 3.2, (y - 29.5) / 2.6
-            if hx * hx + hy * hy < 1 and y >= 27:
-                if y in (29, 30):
-                    c = BONE if x % 2 else BONE_D
-                elif y == 31 + jaw + 1:
-                    c = TOOTH_D if x % 2 else TOOTH
-                else:
-                    c = MOUTH
-            elif hx * hx + hy * hy < 1.6 and y >= 26:
-                c = WOUND if _hash(x, y, 13) > 0.4 else ROT
-            if x == 22 and 32 + jaw <= y <= 36 + jaw and in_head(x, y - jaw):
-                c = BLOOD_D
-
+                    c = LIP
+                elif abs(x + 0.5 - CX) <= mw:
+                    if y == 30:
+                        c = (204, 190, 150) if _hash(x, 1, 4) > 0.2 else (40, 10, 10)
+                    elif 31 <= y < 31 + jaw + 1:
+                        c = (40, 10, 10)
+                    elif y == 31 + jaw + 1:
+                        c = (176, 160, 124) if _hash(x, 2, 4) > 0.3 else (40, 10, 10)
+                    elif y == 32 + jaw + 1:
+                        c = LIP
+            if y > 32 + jaw and in_head(x, y - jaw) and abs(x + 0.5 - CX) < 6 and _hash(x, 0, 81) > 0.72 and y < 35 + jaw + int(_hash(x, 0, 84) * 3):
+                c = BLOOD_D if _hash(x, y, 82) > 0.5 else BLOOD
+            if 27 <= y <= 30 and abs(x + 0.5 - CX) <= 6.5 and _hash(x, y, 83) > 0.6:
+                c = mix(c, BLOOD, 0.6)
             px[(x, y)] = c
 
-    for x in range(SW):
-        if _hash(x, 0, 21) > 0.55 and abs(x + 0.5 - CX) < 12:
-            top = 3
-            while top < SH and not in_head(x, top):
-                top += 1
-            ln = 1 + int(_hash(x, 1, 22) * 3)
-            for k in range(-1, ln):
-                yy = top + k
-                if 0 <= yy < SH and not (6 <= yy <= 11 and 6 <= x <= 15):
-                    px[(x, yy)] = HAIR
-    for (x, y) in [(3, 18), (3, 19), (3, 20), (3, 21), (4, 22), (2, 19), (2, 20)]:
-        px[(x, y)] = mul(SKIN_B, 0.6)
-    for (x, y) in [(31, 19), (31, 20), (32, 20)]:
-        px[(x, y)] = mul(WOUND, 0.7)
+    for (x, y) in [(3, 18), (3, 19), (3, 20), (3, 21), (4, 22), (31, 18), (31, 19), (31, 20), (31, 21), (30, 22)]:
+        px[(x, y)] = mul(SKIN_S, 0.8)
     return px
-
-
-STEEL_D = (44, 46, 52)
-STEEL = (70, 74, 82)
-BEVEL = (130, 136, 146)
-EDGE = (210, 216, 224)
-GUARD = (58, 60, 64)
-GRIP = (36, 38, 30)
-GRIP_L = (62, 64, 50)
-POMMEL = (80, 82, 86)
-
-def build_knife():
-    px = {}
-    for x in range(0, 30):
-        top = 4.5 - x * 3.5 / 10 if x < 10 else 1
-        bot = 7 if x >= 4 else 5.2 + x * 0.45
-        for y in range(int(math.ceil(top)), int(bot) + 1):
-            depth = bot - y
-            if depth < 0.6:
-                c = EDGE
-            elif depth < 2.0:
-                c = BEVEL
-            elif y == int(math.ceil(top)):
-                c = STEEL_D
-            else:
-                c = STEEL
-            if x < 10 and y == int(math.ceil(top)):
-                c = BEVEL
-            if 20 <= x <= 24 and 3 <= y <= 4 and not (x in (20, 24) and y in (3, 4)):
-                c = None
-            if c:
-                px[(x, y)] = c
-        if 12 <= x <= 25 and x % 2 == 0:
-            px[(x, 0)] = STEEL_D
-    for y in range(-1, 10):
-        px[(30, y)] = GUARD
-        px[(31, y)] = mul(GUARD, 0.75)
-    for (x, y) in [(29, -2), (29, -3), (30, -4), (31, -4), (32, -3), (32, -2)]:
-        px[(x, y)] = POMMEL
-    for x in range(32, 46):
-        for y in range(2, 7):
-            c = GRIP if (x - 32) % 3 == 0 else (GRIP_L if y == 3 else mix(GRIP, GRIP_L, 0.45))
-            if y in (2, 6):
-                c = mul(c, 0.7)
-            px[(x, y)] = c
-    for y in range(1, 8):
-        px[(46, y)] = POMMEL
-        px[(47, y)] = mul(POMMEL, 0.7)
-    px[(47, 3)] = STEEL_D
-    px[(47, 4)] = STEEL_D
-    return px
-
-
-KNIFE = build_knife()
-KNIFE_Y = 12
 
 
 def blank():
@@ -316,8 +237,66 @@ def ease_in(t):
     return t * t * t
 
 
+BRAIN = (206, 122, 132)
+BRAIN_D = (150, 70, 84)
+WOOD = (122, 74, 40)
+WOOD_D = (84, 50, 26)
+WOOD_L = (156, 102, 60)
+GUN = (58, 60, 66)
+GUN_L = (110, 114, 122)
+GUN_D = (32, 33, 36)
+
+
+def build_rifle():
+    px = {}
+    for x in range(0, 26):
+        px[(x, 0)] = GUN_L
+        px[(x, 1)] = GUN
+    px[(0, 0)] = GUN_D
+    px[(0, 1)] = GUN_D
+    for x in range(2, 5):
+        px[(x, -1)] = GUN
+        px[(x, -2)] = GUN_D if x in (2, 4) else None
+        px[(x, -3)] = GUN
+    px[(3, -2)] = GUN_L
+    for x in range(10, 13):
+        for y in range(-1, 5):
+            px[(x, y)] = GUN if x != 12 else GUN_D
+    for x in range(12, 46):
+        for y in range(2, 6):
+            c = WOOD_L if y == 2 else (WOOD_D if y == 5 else WOOD)
+            if _hash(x, y, 71) > 0.8:
+                c = mul(c, 0.85)
+            px[(x, y)] = c
+    for x in range(24, 26):
+        for y in range(-1, 6):
+            px[(x, y)] = GUN
+    for x in range(26, 46):
+        px[(x, 0)] = GUN_L
+        px[(x, 1)] = GUN
+    for x in range(30, 34):
+        px[(x, -1)] = GUN_D
+    return {k: v for k, v in px.items() if v}
+
+
+RIFLE = build_rifle()
+
+
+def crater(sprite, cx, cy, r):
+    out = {}
+    for (x, y), c in sprite.items():
+        d = math.hypot(x + 0.5 - cx, y + 0.5 - cy) + _hash(x, y, 41) * 1.6
+        if d < r:
+            continue
+        if d < r + 1.6 and in_head(x, y):
+            q = _hash(x, y, 31)
+            c = BONE if q > 0.72 else (BRAIN if q > 0.38 else (BRAIN_D if q > 0.18 else BLOOD))
+        out[(x, y)] = c
+    return out
+
+
 def frames():
-    rnd = random.Random(7)
+    rnd = random.Random(11)
     heads = {}
 
     def head(jaw, dead):
@@ -326,108 +305,120 @@ def frames():
             heads[key] = build_head(jaw, dead)
         return heads[key]
 
-    def head_right_edge(y):
-        sy = y - HY
-        w = half_width(sy)
-        return HX + CX + w
-
-    entry_x = int(head_right_edge(KNIFE_Y + 4))
-    tip_rest = entry_x - 9
-    decals = {}
-    particles = []
-    drips = []
-
-    idle = 18
-    fly = 7
-    after = 10
-    fall = 16
-    total = idle + fly + after + fall
+    ey = HY + 16
+    entry_x = int(HX + CX + half_width(16))
+    exit_l = (CX - 11, 13)
+    muzzle_rest = 54
+    idle, aim, after, fall = 14, 8, 18, 16
+    shot = idle + aim
+    total = shot + after + fall
+    behind, front, smoke, decals = [], [], [], {}
 
     for f in range(total):
         buf = blank()
-        sway = round(math.sin(f * 0.45) * 1.0)
-        jaw = [0, 1, 2, 2, 1, 0][(f // 2) % 6] if f < idle + fly else 2
-        dead = 0.0
-        knife_x = None
-        shake = (0, 0)
+        h = f - shot
+        jaw = [0, 1, 2, 2, 1, 0][(f // 2) % 6] if h < 0 else 2
+        sway = round(math.sin(f * 0.45)) if h < 0 else 0
+        dead = 0.0 if h < 0 else min(1.0, h / 3)
+        jerk = 0
+        if 0 <= h < 5:
+            jerk = (-3, -2, -1, -1, 0)[h]
 
-        if f < idle:
-            pass
-        elif f < idle + fly:
-            t = (f - idle + 1) / fly
-            knife_x = int(W + 2 + (tip_rest - W - 2) * ease_in(t))
-            if f == idle + fly - 1:
-                knife_x = tip_rest
+        if f < 6:
+            mx = None
+        elif f < idle:
+            t = (f - 5) / (idle - 5)
+            mx = int(W + 2 + (muzzle_rest - W - 2) * (1 - (1 - t) ** 3))
         else:
-            knife_x = tip_rest
-            dead = min(1.0, (f - idle - fly) / 4)
-            sway = 0
+            mx = muzzle_rest
+        if 0 <= h < 4:
+            mx = muzzle_rest + (4, 3, 2, 1)[h]
 
-        if f == idle + fly - 1:
-            ex, ey = entry_x, KNIFE_Y + 4
-            for _ in range(70):
-                a = rnd.uniform(-2.4, 0.9)
-                s = rnd.uniform(0.6, 3.6)
-                particles.append(Particle(ex + 1, ey + rnd.uniform(-1.5, 1.5), math.cos(a) * s + 0.8, math.sin(a) * s - 1.2,
-                                          BLOOD if rnd.random() > 0.35 else BLOOD_D))
-            for _ in range(26):
-                dx = rnd.randint(-7, 1)
-                dy = rnd.randint(-5, 5)
-                if dx * dx / 2 + dy * dy < 22:
-                    decals[(ex + dx - HX, ey + dy - HY)] = BLOOD if rnd.random() > 0.4 else BLOOD_D
-            drips.extend([[ex - HX - 1, ey - HY + 2, 0.0], [ex - HX - 3, ey - HY + 3, 0.0], [ex - HX, ey - HY + 1, 0.0]])
+        if h == 0:
+            for _ in range(150):
+                a = rnd.uniform(math.pi * 0.55, math.pi * 1.4)
+                sp = rnd.uniform(1.2, 6.0)
+                q = rnd.random()
+                c = BLOOD if q < 0.42 else (BLOOD_D if q < 0.6 else (BRAIN if q < 0.8 else (BONE if q < 0.93 else BRAIN_D)))
+                p = Particle(HX + exit_l[0] + rnd.uniform(-2, 2), HY + exit_l[1] + rnd.uniform(-3, 3),
+                             math.cos(a) * sp, math.sin(a) * sp - 1.0, c)
+                p.big = c in (BONE, BRAIN) and rnd.random() > 0.45
+                (behind if rnd.random() < 0.3 else front).append(p)
+            for _ in range(18):
+                a = rnd.uniform(-0.8, 0.8)
+                sp = rnd.uniform(0.6, 2.2)
+                p = Particle(entry_x + 1, ey + rnd.uniform(-1, 1), math.cos(a) * sp, math.sin(a) * sp - 0.8, BLOOD)
+                p.big = False
+                front.append(p)
+            for _ in range(40):
+                dx, dy = rnd.randint(-9, 2), rnd.randint(-3, 8)
+                decals[(CX + 6 + dx, 16 + dy)] = BLOOD if rnd.random() > 0.4 else BLOOD_D
+            for _ in range(8):
+                smoke.append([muzzle_rest - 1 + rnd.uniform(-1, 1), ey + rnd.uniform(-1, 1), rnd.uniform(-0.3, 0.1), rnd.uniform(-0.6, -0.2), 1.0])
 
-        hit = f - (idle + fly - 1)
-        if 0 <= hit < 4:
-            shake = (rnd.choice((-1, 1)), rnd.choice((-1, 0, 1)))
-            sway = -1 if hit < 2 else 0
+        ox, oy = HX + sway + jerk, HY
 
-        for d in drips:
-            if hit >= 1:
-                d[2] += 0.5
-            for k in range(int(d[2])):
-                xx, yy = d[0], d[1] + k
-                if 0 <= yy < SH and in_head(xx, yy):
-                    decals[(xx, yy)] = BLOOD_D if k % 3 else BLOOD
+        def draw_parts(ps):
+            for p in ps:
+                X, Y = int(p.x), int(p.y)
+                for dx in range(2 if p.big else 1):
+                    for dy in range(2 if p.big else 1):
+                        if 0 <= X + dx < W and 0 <= Y + dy < H:
+                            buf[Y + dy][X + dx] = p.c
 
-        hsprite = dict(head(jaw, dead))
-        for k, c in decals.items():
-            if k in hsprite:
-                hsprite[k] = c
+        draw_parts(behind)
+        sprite = dict(head(jaw, dead))
+        if h >= 0:
+            sprite = crater(sprite, exit_l[0], exit_l[1], min(7.0, 3.5 + h * 1.5))
+            for k, c in decals.items():
+                if k in sprite:
+                    sprite[k] = c
+            for k in range(min(h, 16)):
+                for xx in (CX + 10, CX + 11, CX + 8):
+                    yy = 18 + k
+                    if (xx, yy) in sprite:
+                        sprite[(xx, yy)] = BLOOD if k % 3 else BLOOD_D
+            ex = int(CX + half_width(16)) - 1
+            for k in ((ex, 15), (ex, 16), (ex - 1, 15), (ex - 1, 16)):
+                sprite[k] = (30, 0, 0)
+        stamp(buf, sprite, ox, oy)
+        draw_parts(front)
+        for p in behind + front:
+            p.step()
+        behind[:] = [p for p in behind if p.y < H + 2]
+        front[:] = [p for p in front if p.y < H + 2]
 
-        ox = HX + sway + shake[0]
-        oy = HY + shake[1]
-        stamp(buf, hsprite, ox, oy)
-
-        if knife_x is not None:
-            def outside(X, Y, ox=ox, oy=oy):
-                sx, sy = X - ox, Y - oy
-                return not (in_head(sx, sy) and sx < CX + half_width(sy) - 0.2) or knife_x > entry_x
-            stamp(buf, KNIFE, knife_x + sway + shake[0], KNIFE_Y + shake[1], outside)
-            if knife_x == tip_rest:
-                for dy in (2, 3, 4, 5, 6):
-                    X = entry_x + sway + shake[0]
-                    if 0 <= X < W:
-                        buf[KNIFE_Y + dy + shake[1]][X] = BLOOD_D
-
-        fs = f - (idle + fly + after)
+        fs = f - (shot + after)
         if fs >= 0:
             t = fs / (fall - 1)
             e = t * t
-            ang = -e * 0.45
-            buf = rotate(buf, ang, HX + CX, HY + 44)
-            drop = int(e * 14)
+            buf = rotate(buf, -e * 0.5, HX + CX, HY + 44)
+            drop = int(e * 16)
             if drop:
                 buf = [[None] * W for _ in range(drop)] + buf[:H - drop]
-            dim = 1 - 0.75 * t
-            buf = [[mul(c, dim) if c else None for c in row] for row in buf]
+            buf = [[mul(c, 1 - 0.75 * t) if c else None for c in row] for row in buf]
 
-        for p in particles:
-            X, Y = int(p.x), int(p.y)
+        for sm in smoke:
+            X, Y = int(sm[0]), int(sm[1])
             if 0 <= X < W and 0 <= Y < H:
-                buf[Y][X] = p.c
-            p.step()
-        particles[:] = [p for p in particles if p.y < H + 2]
+                buf[Y][X] = mul((150, 150, 150), sm[4])
+            sm[0] += sm[2]
+            sm[1] += sm[3]
+            sm[4] *= 0.9
+        smoke[:] = [sm for sm in smoke if sm[4] > 0.15]
+
+        if mx is not None:
+            stamp(buf, RIFLE, mx, ey - 1)
+        if h == -1 or h == 0:
+            for dx, dy, c in ((-1, 0, (255, 250, 210)), (-2, 0, (255, 220, 120)), (-3, 0, (255, 180, 60)), (-1, -1, (255, 220, 120)),
+                              (-1, 1, (255, 220, 120)), (-2, -2, (255, 160, 40)), (-2, 2, (255, 160, 40)), (-4, 0, (240, 140, 40))):
+                X, Y = muzzle_rest + dx, ey + dy
+                if 0 <= X < W and 0 <= Y < H and h == -1:
+                    buf[Y][X] = c
+            if h == -1:
+                for X in range(entry_x + 1, muzzle_rest - 5):
+                    if (X - entry_x) % 3:
+                        buf[ey][X] = (255, 230, 150)
 
         yield buf
 
