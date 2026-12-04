@@ -240,7 +240,7 @@ popover.dl-toast > contents {
 .mods-overview-subtitle { color: #7d8b97; font-size: 11px; }
 .mods-metric { min-width: 74px; padding: 2px 12px; border-left: 1px solid #29333d; }
 .mods-metric-value { color: #e9f0f5; font-size: 17px; font-weight: 700; font-family: monospace; }
-.mods-metric-label { color: #6f7e8a; font-size: 8px; font-weight: 700; letter-spacing: 1px;
+.mods-metric-label { color: #6f7e8a; font-size: 9px; font-weight: 700; letter-spacing: 1px;
                      font-family: monospace; }
 .mods-metric-attention { color: #b85b5b; }
 .mods-metric-update { color: #8ec9e6; }
@@ -263,7 +263,7 @@ popover.dl-toast > contents {
 .mod-status-update { color: #8ec9e6; border-color: #334b6b; background: #111b2b; }
 .mod-state-pill { border-radius: 10px; padding: 3px 8px; margin: 0 6px;
                   background: #17202a; border: 1px solid #29333d;
-                  font-size: 8px; font-weight: 800; letter-spacing: 1px; font-family: monospace; }
+                  font-size: 9px; font-weight: 800; letter-spacing: 1px; font-family: monospace; }
 .mod-action-menu { background: linear-gradient(to right, rgba(110,231,240,0.025), rgba(124,108,255,0.055), rgba(255,122,209,0.025));
                    border: 1px solid rgba(124,108,255,0.28); color: #7d8b97;
                    border-radius: 3px; padding: 3px; min-width: 28px; min-height: 28px; }
